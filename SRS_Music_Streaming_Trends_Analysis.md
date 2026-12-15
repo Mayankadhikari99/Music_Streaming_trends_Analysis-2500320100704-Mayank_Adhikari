@@ -4,7 +4,7 @@
 **Document Version:** 1.0  
 **Date:** November 26, 2026  
 **Domain:** Sports and Entertainment  
-**GitHub Repository:** [https://github.com/pranjalsingh670/Music_Streaming_Trends_Analysis-2500320100842-Pranjal_singh](https://github.com/pranjalsingh670/Music_Streaming_Trends_Analysis-2500320100842-Pranjal_singh)
+**GitHub Repository:** [https://github.com/Mayankadhikari99/Music_Streaming_Trends_Analysis-2500320100704-Mayank_Adhikari](https://github.com/Mayankadhikari99/Music_Streaming_Trends_Analysis-2500320100704-Mayank_Adhikari)
 
 ---
 
@@ -29,8 +29,8 @@ Streaming platforms and music labels manage millions of tracks with varying audi
 
 | KPI Name | Formula / Definition | Target / Acceptance |
 |---|---|---|
-| **Total Streams** | $\sum \text{STREAMS}$ across deduplicated tracks | Reconciles 100% between Python & Oracle SQL (`75.893B`) |
-| **Average Popularity** | $\text{AVG}(\text{POPULARITY})$ bounded to $[0, 100]$ | Zero out-of-range values post-cleaning (`62.65`) |
+| **Total Streams** | $\sum \text{STREAMS}$ across deduplicated tracks | Reconciles 100% between Python & Oracle SQL (`88.852B`) |
+| **Average Popularity** | $\text{AVG}(\text{POPULARITY})$ bounded to $[0, 100]$ | Zero out-of-range values post-cleaning (`62.41`) |
 | **Artist Stream Share (%)** | $(\text{Artist Streams} / \text{Total Platform Streams}) \times 100$ | Top 10 artists verified across Python & SQL |
 | **Yearly Feature Trend** | $\text{AVG}(\text{Feature})$ grouped by `RELEASE_YEAR` (excluding imputed dates) | Covers 2015–2025 with YoY deltas |
 | **Feature-Popularity Correlation ($r$)** | Pearson correlation $r$ between audio features and `POPULARITY` | Computed with statistical $p$-values |
@@ -52,11 +52,11 @@ The analytical warehouse follows a **Star Schema** (`sql/01_ddl_star_schema.sql`
 ## 4. Functional Requirements
 
 ### 4.1 Python Data Engineering & Analysis (`music_streaming_trends_analysis.ipynb`)
-- **FR-01:** Ingest `data/raw/spotify_tracks_raw.csv` (2,575 records).
+- **FR-01:** Ingest `data/raw/spotify_tracks_raw.csv` (3,090 records).
 - **FR-02:** Detect and remove exact duplicate rows and near-duplicate `(track_name, artist_name)` pairs, retaining the record with the highest stream count.
 - **FR-03:** Parse `release_date`; coerce malformed strings, impute missing dates using artist/global median, and flag imputed rows (`IS_IMPUTED_DATE = 'Y'`).
 - **FR-04:** Identify outlier popularity scores (`< 0` or `> 100`) and replace with genre median popularity.
-- **FR-05:** Compute Top 10 Artists by Streams, Genre totals, Yearly Audio Feature Trends (2015–2025), and Pearson correlation matrix with $p$-values.
+- **FR-05:** Engineer analytical dimensions (`duration_min`, `duration_bucket`, `tempo_category`, `mood_quadrant`, `popularity_tier`), compute Top 10 Artists/Tracks, Regional & Tier breakdowns, Explicit vs. Non-Explicit Mann-Whitney U test, Yearly Audio Feature Trends (2015–2025), and Pearson + Spearman correlation matrices with $p$-values.
 - **FR-06:** Export cleaned star-schema CSVs (`dim_artists.csv`, `dim_genres.csv`, `dim_dates.csv`, `fact_streams.csv`).
 
 ### 4.2 Oracle SQL Layer (`sql/`)
@@ -72,7 +72,7 @@ The analytical warehouse follows a **Star Schema** (`sql/01_ddl_star_schema.sql`
 ---
 
 ## 5. Non-Functional Requirements
-- **NFR-01 (Reproducibility):** Fixed random seed (`SEED = 42`) and deterministic cleaning rules ensure 100% repeatable results.
+- **NFR-01 (Reproducibility):** Fixed random seed (`SEED = 704`) and deterministic cleaning rules ensure 100% repeatable results.
 - **NFR-02 (Data Integrity):** Enforced via Oracle `CHECK` and `FOREIGN KEY` constraints plus Python `assert` verification checks.
 - **NFR-03 (Performance):** Indexed foreign keys and pre-aggregated Oracle views ensure sub-second Power BI slicer responsiveness.
 
@@ -80,15 +80,15 @@ The analytical warehouse follows a **Star Schema** (`sql/01_ddl_star_schema.sql`
 
 ## 6. Data Source, Verification Approach & Key Test Cases
 
-- **Data Source & Verification Approach:** Spotify tracks dataset (`2,575` raw rows -> `2,500` cleaned rows); Top 10 artists by streams cross-verified between Python `pandas` and SQL `DENSE_RANK()`.
+- **Data Source & Verification Approach:** Spotify tracks dataset (`3,090` raw rows -> `3,000` cleaned rows); Top 10 artists by streams cross-verified between Python `pandas` and SQL `DENSE_RANK()`.
 - **Key Test Cases:**
-  1. **Duplicate Tracks:** 45 exact duplicates + 30 near-duplicates detected and deduplicated.
-  2. **Missing Release Dates:** 55 `NULL` + 15 malformed dates detected, imputed, and flagged (`is_imputed_date = 'Y'`).
-  3. **Outlier Popularity:** 25 out-of-range popularity values (`-12` to `999`) detected and remediated to valid `[0, 100]` range.
+  1. **Duplicate Tracks:** 52 exact duplicates + 38 near-duplicates detected and deduplicated.
+  2. **Missing Release Dates:** 69 `NULL`/`N/A` + 16 malformed dates detected, imputed, and flagged (`is_imputed_date = 'Y'`).
+  3. **Outlier Popularity:** 30 out-of-range popularity values (`-12` to `999`) detected and remediated to valid `[0, 100]` range.
 
 ---
 
 ## 7. Measurable Acceptance Criteria
-1. **Top Artists, Genres & Yearly Trends Correct:** Top 10 artists (`Taylor Swift` #1 at `8,969.31M` streams), 10 genres (`Pop` #1 at `25,596.88M`), and 2015–2025 feature trends match 100% across Python and SQL.
-2. **Feature-Popularity Correlation Shown:** Pearson $r$ and $p$-values computed and visualized (`loudness_db` $+0.4001$, `danceability` $+0.3261$, `acousticness` $-0.3743$).
+1. **Top Artists, Genres & Yearly Trends Correct:** Top 10 artists (`Drake` #1 at `10,828.68M` streams), 10 genres (`Pop` #1 at `27,831.79M`), and 2015–2025 feature trends match 100% across Python and SQL.
+2. **Feature-Popularity Correlation Shown:** Pearson $r$, Spearman $\rho$, and $p$-values computed and visualized (`loudness_db` $r=+0.4021$, `acousticness` $r=-0.3897$, `danceability` $r=+0.3573$).
 3. **All Industry-Grade Deliverables Completed:** SRS (with GitHub link), Jupyter Notebook, Oracle SQL scripts, Star Schema diagram, Power BI assets, Data Quality Report, Insights Summary, PPTX deck, Demo Video Script, and README.

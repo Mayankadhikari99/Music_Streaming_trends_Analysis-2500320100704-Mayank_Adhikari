@@ -127,6 +127,37 @@ genre_median_pop = df.loc[valid_pop].groupby("genre")["popularity"].median()
 df["is_outlier_popularity"] = ~valid_pop
 df.loc[~valid_pop, "popularity"] = df.loc[~valid_pop, "genre"].map(genre_median_pop).round(1)
 
+# 4. Feature engineering for deeper EDA
+df["duration_min"] = (df["duration_ms"] / 60000.0).round(2)
+df["duration_bucket"] = pd.cut(
+    df["duration_min"],
+    bins=[0, 3.0, 3.75, 100],
+    labels=["Short (<3.0m)", "Standard (3.0-3.75m)", "Long (>3.75m)"]
+).astype(str)
+df["tempo_category"] = pd.cut(
+    df["tempo_bpm"],
+    bins=[0, 100, 125, 300],
+    labels=["Slow (<100 BPM)", "Moderate (100-125 BPM)", "Fast (>125 BPM)"]
+).astype(str)
+df["mood_quadrant"] = np.select(
+    [
+        (df["energy"] >= 0.65) & (df["valence"] >= 0.50),
+        (df["energy"] >= 0.65) & (df["valence"] < 0.50),
+        (df["energy"] < 0.65) & (df["valence"] >= 0.50),
+    ],
+    [
+        "High Energy / Positive",
+        "High Energy / Intense",
+        "Chill / Positive",
+    ],
+    default="Melancholic / Calm"
+)
+df["popularity_tier"] = pd.cut(
+    df["popularity"],
+    bins=[-1, 40, 60, 80, 101],
+    labels=["Niche (<40)", "Moderate (40-60)", "Popular (60-80)", "Viral (80+)"]
+).astype(str)
+
 # Save cleaned dataset
 df_clean = df.drop(columns=["release_date_parsed"]).rename(columns={"release_date_clean": "release_date_std"})
 df_clean.to_csv(CLEAN_DIR / "spotify_tracks_cleaned.csv", index=False)
@@ -272,8 +303,101 @@ yearly_trends.round(4)
 """),
 
     md("""
+## 5B. Top Tracks, Regional / Tier Breakdown & Feature-Bucket EDA
+We extend the analysis with track-level rankings, regional & artist-tier performance, duration/tempo/mood segmentation, and statistical testing of Explicit vs. Non-Explicit tracks.
+"""),
+
+    code("""
+# Top 10 Individual Tracks by Streams
+top10_tracks = (
+    df_clean.sort_values("streams", ascending=False)
+    .head(10)
+    .assign(streams_M=lambda d: (d["streams"] / 1e6).round(2))
+    [["track_id", "track_name", "artist_name", "genre", "release_year", "streams_M", "popularity", "duration_min"]]
+    .reset_index(drop=True)
+)
+display(top10_tracks)
+
+# Regional & Artist Tier Summaries
+region_summary = (
+    df_clean.groupby("country_region", as_index=False)
+    .agg(tracks=("track_id", "count"), total_streams_M=("streams", lambda s: round(s.sum() / 1e6, 2)), avg_popularity=("popularity", "mean"))
+    .sort_values("total_streams_M", ascending=False)
+    .round(2)
+)
+tier_summary = (
+    df_clean.groupby("artist_tier", as_index=False)
+    .agg(tracks=("track_id", "count"), total_streams_M=("streams", lambda s: round(s.sum() / 1e6, 2)), avg_popularity=("popularity", "mean"))
+    .sort_values("total_streams_M", ascending=False)
+    .round(2)
+)
+display(region_summary)
+display(tier_summary)
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
+r_plot = region_summary.sort_values("total_streams_M", ascending=True)
+axes[0].barh(r_plot["country_region"], r_plot["total_streams_M"], color=sns.color_palette("crest", len(r_plot)))
+axes[0].set_title("Total Streams by Region (Millions)", fontsize=12, fontweight="bold")
+axes[0].set_xlabel("Total Streams (Millions)")
+
+t_plot = tier_summary.sort_values("total_streams_M", ascending=True)
+axes[1].barh(t_plot["artist_tier"], t_plot["total_streams_M"], color=sns.color_palette("flare", len(t_plot)))
+axes[1].set_title("Total Streams by Artist Tier (Millions)", fontsize=12, fontweight="bold")
+axes[1].set_xlabel("Total Streams (Millions)")
+plt.tight_layout()
+plt.savefig(CHARTS_DIR / "region_tier_breakdown.png", dpi=150)
+plt.show()
+"""),
+
+    code("""
+# Duration Bucket, Tempo Category & Explicit Flag Comparison
+dur_summary = (
+    df_clean.groupby("duration_bucket", as_index=False)
+    .agg(tracks=("track_id", "count"), avg_streams_M=("streams", lambda s: round(s.mean() / 1e6, 2)), avg_popularity=("popularity", "mean"))
+    .round(2)
+)
+tempo_summary = (
+    df_clean.groupby("tempo_category", as_index=False)
+    .agg(tracks=("track_id", "count"), avg_streams_M=("streams", lambda s: round(s.mean() / 1e6, 2)), avg_popularity=("popularity", "mean"))
+    .round(2)
+)
+mood_summary = (
+    df_clean.groupby("mood_quadrant", as_index=False)
+    .agg(tracks=("track_id", "count"), avg_streams_M=("streams", lambda s: round(s.mean() / 1e6, 2)), avg_popularity=("popularity", "mean"))
+    .sort_values("avg_streams_M", ascending=False)
+    .round(2)
+)
+
+exp_y = df_clean[df_clean["explicit_flag"] == "Y"]
+exp_n = df_clean[df_clean["explicit_flag"] == "N"]
+u_stat, u_pval = stats.mannwhitneyu(exp_y["streams"], exp_n["streams"], alternative="two-sided")
+print(f"Explicit (n={len(exp_y)}) mean streams: {exp_y['streams'].mean()/1e6:.2f}M | avg pop: {exp_y['popularity'].mean():.2f}")
+print(f"Non-Explicit (n={len(exp_n)}) mean streams: {exp_n['streams'].mean()/1e6:.2f}M | avg pop: {exp_n['popularity'].mean():.2f}")
+print(f"Mann-Whitney U test (streams): U = {u_stat:,.0f}, p = {u_pval:.4e}")
+
+display(dur_summary)
+display(tempo_summary)
+display(mood_summary)
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
+sns.barplot(data=dur_summary, x="duration_bucket", y="avg_streams_M", hue="duration_bucket", legend=False, palette="viridis", ax=axes[0])
+axes[0].set_title("Avg Streams (M) by Track Duration Bucket", fontsize=12, fontweight="bold")
+axes[0].set_xlabel("")
+axes[0].set_ylabel("Avg Streams (Millions)")
+
+sns.barplot(data=mood_summary, x="mood_quadrant", y="avg_popularity", hue="mood_quadrant", legend=False, palette="magma", ax=axes[1])
+axes[1].set_title("Avg Popularity by Audio Mood Quadrant", fontsize=12, fontweight="bold")
+axes[1].set_xlabel("")
+axes[1].set_ylabel("Avg Popularity")
+axes[1].tick_params(axis="x", rotation=15)
+plt.tight_layout()
+plt.savefig(CHARTS_DIR / "duration_tempo_analysis.png", dpi=150)
+plt.show()
+"""),
+
+    md("""
 ## 6. Correlation Between Audio Features & Popularity
-We compute Pearson correlation coefficients ($r$) and p-values between all audio features and `popularity`.
+We compute both **Pearson ($r$)** and **Spearman ($\\rho$)** correlation coefficients and $p$-values between all audio features and `popularity`.
 """),
 
     code("""
@@ -288,8 +412,15 @@ corr_rows = []
 for col in feature_cols:
     if col == "popularity":
         continue
-    r, p = stats.pearsonr(df_clean[col], df_clean["popularity"])
-    corr_rows.append({"Feature": col, "Pearson_r": round(r, 4), "p_value": f"{p:.2e}"})
+    r, p_r = stats.pearsonr(df_clean[col], df_clean["popularity"])
+    rho, p_s = stats.spearmanr(df_clean[col], df_clean["popularity"])
+    corr_rows.append({
+        "Feature": col,
+        "Pearson_r": round(r, 4),
+        "Pearson_p": f"{p_r:.2e}",
+        "Spearman_rho": round(rho, 4),
+        "Spearman_p": f"{p_s:.2e}",
+    })
 
 corr_df = pd.DataFrame(corr_rows).sort_values("Pearson_r", key=abs, ascending=False).reset_index(drop=True)
 display(corr_df)

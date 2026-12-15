@@ -12,8 +12,8 @@ An end-to-end data analytics solution analyzing Spotify track performance, artis
 ```text
 ├── data/
 │   ├── generate_spotify_dataset.py   # Reproducible raw dataset generator (with test cases)
-│   ├── raw/spotify_tracks_raw.csv    # 2,575 raw tracks (duplicates, missing dates, outliers)
-│   └── cleaned/                      # 2,500 cleaned tracks + Star Schema CSVs
+│   ├── raw/spotify_tracks_raw.csv    # 3,090 raw tracks (duplicates, missing dates, outliers)
+│   └── cleaned/                      # 3,000 cleaned tracks + Star Schema CSVs
 ├── sql/
 │   ├── 01_ddl_star_schema.sql        # Oracle DDL (DIM_ARTIST, DIM_GENRE, DIM_DATE, FACT_TRACK_STREAM)
 │   ├── 02_load_data.sql              # Post-load reconciliation & integrity checks
@@ -37,10 +37,11 @@ An end-to-end data analytics solution analyzing Spotify track performance, artis
 ```
 
 ## Key Results
-- **Dataset Reconciliation:** `2,575` raw rows cleaned to `2,500` canonical tracks (`75.893B` total streams, `62.65` avg popularity).
-- **Top 3 Artists by Streams:** Taylor Swift (`8,969.31M`), Bad Bunny (`8,318.66M`), Drake (`7,925.43M`) — **100% verified** between Python and SQL `DENSE_RANK()`.
-- **Top Genre:** Pop (`25,596.88M` streams, 33.7% share).
-- **Strongest Popularity Correlations:** `loudness_db` ($r = +0.4001$), `danceability` ($r = +0.3261$), `energy` ($r = +0.2645$), `acousticness` ($r = -0.3743$).
+- **Dataset Reconciliation:** `3,090` raw rows (`SEED = 704`) cleaned to `3,000` canonical tracks (`88.852B` total streams, `62.41` avg popularity).
+- **Top 3 Artists by Streams:** Drake (`10,828.68M`), Bad Bunny (`9,318.27M`), Taylor Swift (`8,889.72M`) — **100% verified** between Python and SQL `DENSE_RANK()`.
+- **Top Genre & Region:** Pop (`27,831.79M` streams, 31.3% share); North America (`47,473.84M`, 53.4% share).
+- **Engineered Segments & Hypothesis Test:** Short tracks (`<3.0m`) average `32.73M` streams vs `20.73M` for `>3.75m`; Explicit tracks average `33.60M` vs `27.60M` non-explicit (Mann-Whitney U $p = 6.76 \times 10^{-5}$).
+- **Strongest Popularity Correlations:** `loudness_db` ($r = +0.4021$, $\rho = +0.3767$), `acousticness` ($r = -0.3897$), `danceability` ($r = +0.3573$), `energy` ($r = +0.2212$).
 
 ## Quick Start
 ```powershell

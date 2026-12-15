@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-SEED = 42
+SEED = 704
 rng = np.random.default_rng(SEED)
 
 ARTISTS = [
@@ -88,7 +88,7 @@ def main() -> None:
     out_dir = Path("data/raw")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    n_base = 2500
+    n_base = 3000
     rows = []
     used_titles = set()
 
@@ -173,28 +173,28 @@ def main() -> None:
     df = pd.DataFrame(rows)
 
     # --- Inject Key Test Case 1: Duplicate tracks ---
-    # 45 exact duplicates
-    exact_dups = df.sample(n=45, random_state=SEED).copy()
-    # 30 near-duplicates (same track_name + artist_name, different track_id)
-    near_dups = df.sample(n=30, random_state=SEED + 1).copy()
-    near_dups["track_id"] = [f"TRKDUP{j:03d}" for j in range(1, 31)]
+    # 55 exact duplicates
+    exact_dups = df.sample(n=55, random_state=SEED).copy()
+    # 35 near-duplicates (same track_name + artist_name, different track_id)
+    near_dups = df.sample(n=35, random_state=SEED + 1).copy()
+    near_dups["track_id"] = [f"TRKDUP{j:03d}" for j in range(1, 36)]
     near_dups["streams"] = (near_dups["streams"] * 0.92).astype(int)
 
     df_raw = pd.concat([df, exact_dups, near_dups], ignore_index=True)
 
     # --- Inject Key Test Case 2: Missing & malformed release dates ---
-    missing_date_idx = rng.choice(df_raw.index, size=55, replace=False)
+    missing_date_idx = rng.choice(df_raw.index, size=65, replace=False)
     df_raw.loc[missing_date_idx, "release_date"] = np.nan
 
     remaining_idx = df_raw.index.difference(missing_date_idx)
-    malformed_idx = rng.choice(remaining_idx, size=15, replace=False)
+    malformed_idx = rng.choice(remaining_idx, size=20, replace=False)
     bad_dates = ["2022-13-45", "unknown", "2021/02/30", "N/A", "2020-00-10"]
-    df_raw.loc[malformed_idx, "release_date"] = [bad_dates[k % len(bad_dates)] for k in range(15)]
+    df_raw.loc[malformed_idx, "release_date"] = [bad_dates[k % len(bad_dates)] for k in range(20)]
 
     # --- Inject Key Test Case 3: Outlier popularity ---
-    pop_outlier_idx = rng.choice(df_raw.index, size=25, replace=False)
+    pop_outlier_idx = rng.choice(df_raw.index, size=30, replace=False)
     outlier_vals = [-12.0, -5.0, -1.0, 105.0, 118.0, 135.0, 250.0, 999.0]
-    df_raw.loc[pop_outlier_idx, "popularity"] = [outlier_vals[k % len(outlier_vals)] for k in range(25)]
+    df_raw.loc[pop_outlier_idx, "popularity"] = [outlier_vals[k % len(outlier_vals)] for k in range(30)]
 
     # Shuffle rows
     df_raw = df_raw.sample(frac=1.0, random_state=SEED).reset_index(drop=True)
